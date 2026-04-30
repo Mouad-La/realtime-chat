@@ -2,6 +2,7 @@ import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import config from './config/index.js';
+import messagesRoutes from './routes/messages.js';
 
 export async function buildApp() {
   const app = Fastify({
@@ -49,4 +50,6 @@ async function apiRoutes(app) {
   app.get('/ping', async (request, reply) => {
     return { message: 'pong', version: '1.0.0' };
   });
+
+  await app.register(messagesRoutes);
 }

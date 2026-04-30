@@ -13,7 +13,10 @@ async function request(path, options={}) {
         });
 
         if (!response.ok) {
-            throw new Error(`HTTP error: ${response.status} ${response.statusText}`);
+            const errorBody = await response.json().catch(() => ({}));
+            throw new Error(
+                errorBody.message || `HTTP ${response.status}: ${response.statusText}`
+            );
         }
 
         return await response.json();
@@ -26,4 +29,10 @@ async function request(path, options={}) {
 export const api = {
     get: (path) => request(path),
     post: (path, body) => request(path, {method: 'POST', body: JSON.stringify(body)}),
+};
+
+// Named helpers — cleaner to use in components
+export const messagesApi = {
+    getAll: () => api.get('/api/v1/messages'),
+    send: (sender, text) => api.post('/api/v1/messages', {sender, text}),
 };
