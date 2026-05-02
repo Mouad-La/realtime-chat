@@ -2,6 +2,7 @@ import { Server } from 'socket.io';
 import { buildApp } from './app.js';
 import { initSocket } from './services/socket.js';
 import { runMigrations } from './db/migrate.js';
+import { publisher } from './config/redis.js';
 import config from './config/index.js';
 
 async function shutdown(app, signal) {
@@ -17,16 +18,20 @@ async function shutdown(app, signal) {
 }
 
 (async () => {
-  // 1. Run DB migrations before accepting any traffic
-  // If migrations fail, we want to know immediately — fail fast
+  // 1. Run DB migrations
   console.log('Running database migrations...');
   await runMigrations();
   console.log('Migrations complete');
 
-  // 2. Build the Fastify app
+  // 2. Verify Redis connection
+  console.log('Verifying Redis connection...');
+  await publisher.ping();
+  console.log('Redis connection verified');
+
+  // 3. Build Fastify app
   const app = await buildApp();
 
-  // 3. Attach Socket.IO
+  // 4. Attach Socket.IO
   const io = new Server(app.server, {
     cors: {
       origin: config.env === 'production' ? process.env.FRONTEND_URL : '*',
@@ -38,11 +43,11 @@ async function shutdown(app, signal) {
 
   initSocket(io);
 
-  // 4. Graceful shutdown
+  // 5. Graceful shutdown
   process.on('SIGTERM', () => shutdown(app, 'SIGTERM'));
   process.on('SIGINT',  () => shutdown(app, 'SIGINT'));
 
-  // 5. Start listening
+  // 6. Start server
   try {
     await app.listen({ port: config.port, host: config.host });
     app.log.info(`HTTP + WebSocket server on port ${config.port}`);
