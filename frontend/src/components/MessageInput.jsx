@@ -1,7 +1,12 @@
 import { useState } from "react";
 
-export default function MessageInput({onSend, disabled}) {
+export default function MessageInput({onSend, onTyping, disabled}) {
     const [text, setText] = useState('');
+
+    function handleChange(e) {
+        setText(e.target.value);
+        onTyping?.(); // Notify parent that user is typing
+    }
 
     function handleSend() {
         if (!text.trim()) return;
@@ -23,7 +28,7 @@ export default function MessageInput({onSend, disabled}) {
                 type="text"
                 placeholder="Type a message... (Enter to send)"
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={handleChange}
                 onKeyDown={handleKeyDown}
                 disabled={disabled}
             />
@@ -31,6 +36,7 @@ export default function MessageInput({onSend, disabled}) {
                 style={{
                     ...styles.button,
                     opacity: disabled || !text.trim() ? 0.5 : 1,
+                    cursor: disabled || !text.trim() ? 'not-allowed' : 'pointer',
                 }}
                 onClick={handleSend}
                 disabled={disabled || !text.trim()}
@@ -65,5 +71,6 @@ const styles = {
         borderRadius: '8px',
         fontSize: '14px',
         cursor: 'pointer',
+        transition: 'opacity 0.2s',
     },
 };
