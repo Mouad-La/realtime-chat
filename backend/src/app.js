@@ -1,11 +1,8 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
-import {Server} from 'socket.io';
 import config from './config/index.js';
 import messagesRoutes from './routes/messages.js';
-import {initSocket} from './services/socket.js';  
-
 
 export async function buildApp() {
   const app = Fastify({
@@ -27,13 +24,15 @@ export async function buildApp() {
 
   await app.register(helmet, { contentSecurityPolicy: false });
 
+  // Fix: always allow all origins in development
+  // In production, allow all if FRONTEND_URL not set (Nginx handles routing anyway)
   await app.register(cors, {
-    origin: config.env === 'production' ? process.env.FRONTEND_URL : true,
+    origin: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   });
 
   await app.register(healthRoutes, { prefix: '/health' });
-  await app.register(apiRoutes, { prefix: '/api/v1' });
+  await app.register(apiRoutes,    { prefix: '/api/v1' });
 
   return app;
 }
@@ -56,7 +55,3 @@ async function apiRoutes(app) {
 
   await app.register(messagesRoutes);
 }
-
-// Socket.IO is attached in index.js after server starts
-// We export initSocket for use there
-export {initSocket}

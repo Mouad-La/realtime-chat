@@ -1,13 +1,14 @@
 import { io } from 'socket.io-client';
 
-const SOCKET_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+// In Docker: VITE_API_URL is empty — connect to same host (Nginx proxies to backend)
+// In dev: VITE_API_URL is http://localhost:4000 — connect directly
+const SOCKET_URL = import.meta.env.VITE_API_URL || '';
 
-// Create socket instance — does NOT connect immediately
 const socket = io(SOCKET_URL, {
-    autoConnect: false, // We control when to connect
-    reconnection: true, // Auto-reconnect on drop
-    reconnectionAttempts: 5,
-    reconnectionDelay: 1000, // Wait 1s before retry
+  autoConnect: false,
+  reconnection: true,
+  reconnectionAttempts: 5,
+  reconnectionDelay: 1000,
 });
 
 export default socket;
