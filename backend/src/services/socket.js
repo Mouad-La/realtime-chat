@@ -1,20 +1,19 @@
 import { messagesDb } from './messagesDb.js';
 import { initPubSub, publishMessage } from './pubsub.js';
+import { wsConnectionsActive, messagesTotal, messageDuration } from './metrics.js';
 
 export function initSocket(io) {
-
-  // Set up Redis subscriber
-  // When ANY instance publishes a message, this fires on ALL instances
-  // Each instance then broadcasts to its own locally connected clients
   initPubSub((message) => {
     io.emit('message', message);
   });
 
   io.on('connection', async (socket) => {
     const clientId = socket.id;
+
+    // Track active connections
+    wsConnectionsActive.inc();
     console.log(`Client connected: ${clientId}`);
 
-    // 1. Send history from DB
     try {
       const history = await messagesDb.getRecent(100);
       socket.emit('history', history);
@@ -23,13 +22,11 @@ export function initSocket(io) {
       socket.emit('history', []);
     }
 
-    // 2. Notify others
     socket.broadcast.emit('system', {
       text: 'A user joined the chat',
       timestamp: new Date().toISOString(),
     });
 
-    // 3. Handle incoming messages
     socket.on('message', async (payload) => {
       if (!payload?.sender || !payload?.text) {
         socket.emit('error', { message: 'Invalid message payload' });
@@ -44,24 +41,28 @@ export function initSocket(io) {
         return;
       }
 
-      try {
-        // Step 1: Persist to PostgreSQL
-        const message = await messagesDb.save({ sender, text });
+      // Track message processing time
+      const end = messageDuration.startTimer();
 
-        // Step 2: Publish to Redis
-        // ALL instances (including this one) will receive this
-        // and broadcast to their local clients
+      try {
+        const message = await messagesDb.save({ sender, text });
         await publishMessage(message);
 
-        console.log(`Published message from ${sender} to Redis`);
+        // Increment message counter
+        messagesTotal.inc();
+
+        end(); // Record duration
+        console.log(`[${message.timestamp}] ${sender}: ${text.substring(0, 50)}`);
       } catch (err) {
+        end();
         console.error('Failed to process message:', err.message);
         socket.emit('error', { message: 'Failed to send message' });
       }
     });
 
-    // 4. Disconnect
     socket.on('disconnect', (reason) => {
+      // Decrement active connections gauge
+      wsConnectionsActive.dec();
       console.log(`Client disconnected: ${clientId} (${reason})`);
       socket.broadcast.emit('system', {
         text: 'A user left the chat',
@@ -69,7 +70,6 @@ export function initSocket(io) {
       });
     });
 
-    // 5. Typing (ephemeral — no DB, no Redis needed)
     socket.on('typing', (payload) => {
       socket.broadcast.emit('typing', {
         sender: String(payload?.sender || 'Someone').substring(0, 50),

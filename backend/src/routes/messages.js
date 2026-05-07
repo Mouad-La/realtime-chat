@@ -1,8 +1,8 @@
 import { messagesDb } from '../services/messagesDb.js';
+import { messagesTotal } from '../services/metrics.js';
 
 export default async function messagesRoutes(app) {
 
-  // GET /api/v1/messages
   app.get('/messages', async (request, reply) => {
     const messages = await messagesDb.getRecent(100);
     return {
@@ -11,7 +11,6 @@ export default async function messagesRoutes(app) {
     };
   });
 
-  // POST /api/v1/messages
   app.post('/messages', {
     schema: {
       body: {
@@ -29,6 +28,10 @@ export default async function messagesRoutes(app) {
       sender: sender.trim(),
       text: text.trim(),
     });
+
+    // Track message via HTTP route too
+    messagesTotal.inc();
+
     return reply.code(201).send({ data: message });
   });
 }
