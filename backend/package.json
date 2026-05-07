@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "nodemon src/index.js",
     "start": "node src/index.js",
-    "lint": "echo 'Linter not configured yet'"
+    "lint": "echo 'Linter not configured yet'",
+    "test": "node src/app.test.js"
   },
   "keywords": [],
   "author": "",
